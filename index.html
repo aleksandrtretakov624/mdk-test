@@ -14,14 +14,15 @@
         .stats { font-size: 14px; color: var(--muted); background: var(--card); padding: 8px 14px; border-radius: 10px; }
         .controls { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
         select, button { font-family: inherit; font-size: 15px; padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: var(--card); color: var(--text); cursor: pointer; transition: all 0.2s; }
-        select { flex: 1; min-width: 220px; }
+        select { flex: 1; min-width: 200px; }
         button.primary { background: var(--accent); color: #0f172a; font-weight: 600; border: none; }
         button.primary:hover { background: var(--accent-hover); color: #fff; }
         button.secondary:hover { background: rgba(255,255,255,0.1); }
         .card { background: var(--card); border-radius: 20px; padding: 30px; box-shadow: 0 15px 35px rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.05); }
         .badge { display: inline-block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; padding: 4px 10px; border-radius: 6px; background: rgba(56, 189, 248, 0.15); color: var(--accent); margin-bottom: 12px; }
-        .term-title { font-size: 26px; font-weight: 700; margin: 0 0 20px 0; line-height: 1.3; }
-        textarea { width: 100%; min-height: 120px; padding: 16px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: var(--text); font-family: inherit; font-size: 16px; resize: vertical; outline: none; }
+        .term-title { font-size: 24px; font-weight: 700; margin: 0 0 20px 0; line-height: 1.4; }
+        .term-title.def-mode { font-size: 18px; font-weight: 400; color: #e2e8f0; }
+        textarea { width: 100%; min-height: 110px; padding: 16px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: var(--text); font-family: inherit; font-size: 16px; resize: vertical; outline: none; }
         textarea:focus { border-color: var(--accent); }
         .btn-group { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
         .btn-group button { flex: 1; min-width: 140px; }
@@ -37,26 +38,30 @@
 <body>
 <div class="container">
     <header>
-        <h1>Тренажер определений МДК</h1>
+        <h1>Тренажер МДК</h1>
         <div class="stats" id="stats">Выучено: 0 из 0</div>
     </header>
     <div class="controls">
+        <select id="modeSelect" onchange="changeMode()">
+            <option value="term2def">Режим: Написать определение</option>
+            <option value="def2term">Режим: Угадать термин по определению</option>
+        </select>
         <select id="categorySelect" onchange="changeCategory()">
             <option value="all">Все разделы (МДК 01.01, 01.03, 01.05)</option>
             <option value="МДК 01.01">МДК 01.01 «Устройство автомобилей»</option>
             <option value="МДК 01.03">МДК 01.03 «Диагностика, ТО и ремонт ДВС»</option>
             <option value="МДК 01.05">МДК 01.05 «ТО и ремонт шасси»</option>
         </select>
-        <button class="secondary" onclick="resetProgress()">Сбросить прогресс</button>
+        <button class="secondary" onclick="resetProgress()">Сбросить</button>
     </div>
     <div class="card">
         <div class="badge" id="termCategory">Раздел</div>
         <h2 class="term-title" id="termTitle">Загрузка...</h2>
-        <textarea id="userInput" placeholder="Напиши определение своими словами... (Ctrl + Enter для проверки)"></textarea>
+        <textarea id="userInput" placeholder="Напиши ответ... (Ctrl + Enter для проверки)"></textarea>
         <div class="btn-group">
             <button class="primary" onclick="checkAnswer()">Проверить ответ</button>
-            <button class="secondary" onclick="showAnswerOnly()">Не знаю / Показать ответ</button>
-            <button class="secondary" onclick="nextQuestion()">Следующий вопрос ➔</button>
+            <button class="secondary" onclick="showAnswerOnly()">Не знаю / Ответ</button>
+            <button class="secondary" onclick="nextQuestion()">Дальше ➔</button>
         </div>
         <div class="result-box" id="resultBox">
             <div class="result-header"><span id="resultVerdict">Результат</span><span id="resultScore"></span></div>
@@ -141,6 +146,7 @@ const glossary = [
 let savedData = localStorage.getItem('mdk_learned');
 let learnedIndices = savedData ? JSON.parse(savedData) : [];
 let currentCategory = 'all';
+let currentMode = 'term2def';
 let currentItemIndex = null;
 
 function getFilteredIndices() {
@@ -154,6 +160,11 @@ function updateStats() {
     const filtered = getFilteredIndices();
     const learnedInCat = filtered.filter(idx => learnedIndices.includes(idx)).length;
     document.getElementById('stats').innerText = `Выучено: ${learnedInCat} из ${filtered.length}`;
+}
+
+function changeMode() {
+    currentMode = document.getElementById('modeSelect').value;
+    nextQuestion();
 }
 
 function changeCategory() {
@@ -180,60 +191,102 @@ function nextQuestion() {
 
     currentItemIndex = nextIdx;
     const item = glossary[currentItemIndex];
+    const titleEl = document.getElementById('termTitle');
+    const inputEl = document.getElementById('userInput');
 
     document.getElementById('termCategory').innerText = item.cat;
-    document.getElementById('termTitle').innerText = item.term;
-    document.getElementById('userInput').value = '';
+    
+    if (currentMode === 'term2def') {
+        titleEl.innerText = item.term;
+        titleEl.classList.remove('def-mode');
+        inputEl.placeholder = "Напиши определение своими словами... (Ctrl + Enter)";
+    } else {
+        titleEl.innerText = item.def;
+        titleEl.classList.add('def-mode');
+        inputEl.placeholder = "Впиши название термина или аббревиатуру (например: КШМ, Детонация)...";
+    }
+
+    inputEl.value = '';
     document.getElementById('resultBox').style.display = 'none';
-    document.getElementById('userInput').focus();
+    inputEl.focus();
 }
 
 function checkAnswer() {
-    const text = document.getElementById('userInput').value.trim().toLowerCase();
+    const rawText = document.getElementById('userInput').value.trim();
+    const text = rawText.toLowerCase();
     if (!text) {
-        alert("Напиши хотя бы пару слов перед проверкой!");
+        alert("Напиши ответ перед проверкой!");
         return;
     }
 
     const item = glossary[currentItemIndex];
-    let hits = 0;
-    let kwHtml = "Ключевые понятия: ";
-
-    item.keys.forEach(key => {
-        const isMatch = text.includes(key.toLowerCase());
-        if (isMatch) {
-            hits++;
-            kwHtml += `<span class="kw-tag kw-hit">✓ ${key}...</span>`;
-        } else {
-            kwHtml += `<span class="kw-tag kw-miss">✕ ${key}...</span>`;
-        }
-    });
-
-    const percent = Math.round((hits / item.keys.length) * 100);
     const resultBox = document.getElementById('resultBox');
     const verdict = document.getElementById('resultVerdict');
     const score = document.getElementById('resultScore');
 
     resultBox.style.display = 'block';
-    score.innerText = `Совпадение по смыслу: ${percent}%`;
 
-    if (percent >= 50) {
-        verdict.innerText = "Отлично! Суть передана верно";
-        verdict.style.color = "var(--success)";
-        resultBox.style.borderLeftColor = "var(--success)";
-        markAsLearned(currentItemIndex);
-    } else if (percent >= 25) {
-        verdict.innerText = "Почти! Ты на верном пути, но упущены важные детали";
-        verdict.style.color = "var(--warning)";
-        resultBox.style.borderLeftColor = "var(--warning)";
+    if (currentMode === 'term2def') {
+        let hits = 0;
+        let kwHtml = "Ключевые понятия: ";
+
+        item.keys.forEach(key => {
+            if (text.includes(key.toLowerCase())) {
+                hits++;
+                kwHtml += `<span class="kw-tag kw-hit">✓ ${key}...</span>`;
+            } else {
+                kwHtml += `<span class="kw-tag kw-miss">✕ ${key}...</span>`;
+            }
+        });
+
+        const percent = Math.round((hits / item.keys.length) * 100);
+        score.innerText = `Совпадение: ${percent}%`;
+
+        if (percent >= 50) {
+            verdict.innerText = "Отлично! Суть передана верно";
+            verdict.style.color = "var(--success)";
+            resultBox.style.borderLeftColor = "var(--success)";
+            markAsLearned(currentItemIndex);
+        } else if (percent >= 25) {
+            verdict.innerText = "Почти! Упущены важные детали";
+            verdict.style.color = "var(--warning)";
+            resultBox.style.borderLeftColor = "var(--warning)";
+        } else {
+            verdict.innerText = "Пока мимо. Сверься с конспектом";
+            verdict.style.color = "var(--danger)";
+            resultBox.style.borderLeftColor = "var(--danger)";
+        }
+
+        document.getElementById('etalonText').innerHTML = `<strong>Эталон из конспекта:</strong><br>${item.def}`;
+        document.getElementById('keywordsHint').innerHTML = kwHtml;
     } else {
-        verdict.innerText = "Пока мимо. Сверься с конспектом ниже";
-        verdict.style.color = "var(--danger)";
-        resultBox.style.borderLeftColor = "var(--danger)";
-    }
+        // Проверка в режиме "Угадай термин"
+        const fullTerm = item.term.toLowerCase();
+        const mainPart = fullTerm.split('(')[0].trim();
+        const abbrMatch = fullTerm.match(/\(([^)]+)\)/);
+        const abbr = abbrMatch ? abbrMatch[1].trim() : null;
 
-    document.getElementById('etalonText').innerHTML = `<strong>Эталон из конспекта:</strong><br>${item.def}`;
-    document.getElementById('keywordsHint').innerHTML = kwHtml;
+        const isCorrect = (text.length >= 2 && (
+            fullTerm.includes(text) || 
+            text.includes(mainPart) || 
+            (abbr && text === abbr)
+        ));
+
+        score.innerText = "";
+        document.getElementById('keywordsHint').innerHTML = "";
+
+        if (isCorrect) {
+            verdict.innerText = "Верно! Термин угадан";
+            verdict.style.color = "var(--success)";
+            resultBox.style.borderLeftColor = "var(--success)";
+            markAsLearned(currentItemIndex);
+        } else {
+            verdict.innerText = "Неточно. Посмотри правильный термин:";
+            verdict.style.color = "var(--danger)";
+            resultBox.style.borderLeftColor = "var(--danger)";
+        }
+        document.getElementById('etalonText').innerHTML = `<strong>Правильный термин:</strong><br>${item.term}`;
+    }
 }
 
 function showAnswerOnly() {
@@ -245,8 +298,13 @@ function showAnswerOnly() {
     document.getElementById('resultVerdict').innerText = "Подсказка (ответ не засчитан)";
     document.getElementById('resultVerdict').style.color = "var(--accent)";
     document.getElementById('resultScore').innerText = "";
-    document.getElementById('etalonText').innerHTML = `<strong>Эталон из конспекта:</strong><br>${item.def}`;
     document.getElementById('keywordsHint').innerHTML = "";
+
+    if (currentMode === 'term2def') {
+        document.getElementById('etalonText').innerHTML = `<strong>Эталон из конспекта:</strong><br>${item.def}`;
+    } else {
+        document.getElementById('etalonText').innerHTML = `<strong>Правильный термин:</strong><br>${item.term}`;
+    }
 }
 
 function markAsLearned(idx) {
